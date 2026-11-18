@@ -16,12 +16,15 @@
         import { getAuth, signInWithPopup, GithubAuthProvider, GoogleAuthProvider, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
         // Вставьте сюда конфигурацию из консоли Firebase
-        const firebaseConfig = {
-            apiKey: "ВАШ_API_KEY",
-            authDomain: "ВАШ_ПРОЕКТ.firebaseapp.com",
-            projectId: "ВАШ_ПРОЕКТ",
-            // ... остальные поля
-        };
+const firebaseConfig = {
+  apiKey: "AIzaSyAVCTC7MymAiXxjGJ8oOVkYr35oqXqBy2g",
+  authDomain: "clientindex-101a3.firebaseapp.com",
+  projectId: "clientindex-101a3",
+  storageBucket: "clientindex-101a3.firebasestorage.app",
+  messagingSenderId: "320863683462",
+  appId: "1:320863683462:web:26036e437c8173096be207",
+  measurementId: "G-E67L53TL50"
+};
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);

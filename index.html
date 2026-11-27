@@ -17,7 +17,19 @@
             --danger: #ef4444;
             --danger-hover: #dc2626;
         }
+<script>
+    (function() {
+        var redirectPath = sessionStorage.getItem('redirectPath');
+        if (redirectPath) {
+            sessionStorage.removeItem('redirectPath');
+            // Восстанавливаем исходный URL, чтобы Firebase корректно обработал возврат
+            history.replaceState(null, null, redirectPath);
+        }
+    })();
+</script>
 
+
+        
         body {
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background-color: var(--bg-color);

@@ -2,58 +2,232 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Вход через Firebase</title>
+    <style>
+        /* Современный дизайн */
+        :root {
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --github: #24292f;
+            --github-hover: #000000;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            text-align: center;
+            width: 100%;
+            max-width: 350px;
+        }
+
+        h2 {
+            margin-top: 0;
+            margin-bottom: 24px;
+            font-size: 24px;
+        }
+
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-github {
+            background-color: var(--github);
+        }
+
+        .btn-github:hover {
+            background-color: var(--github-hover);
+        }
+
+        .btn-google {
+            background-color: var(--primary);
+        }
+
+        .btn-google:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-logout {
+            background-color: var(--danger);
+            margin-top: 15px;
+            margin-bottom: 0;
+        }
+
+        .btn-logout:hover {
+            background-color: var(--danger-hover);
+        }
+
+        /* Блок профиля */
+        #profile-section {
+            display: none; /* Скрыт по умолчанию */
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .avatar {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid var(--primary);
+            margin-bottom: 15px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .user-name {
+            font-size: 18px;
+            font-weight: 600;
+            margin: 0 0 5px 0;
+        }
+
+        .user-email {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin: 0 0 20px 0;
+        }
+
+        #error-msg {
+            color: var(--danger);
+            font-size: 14px;
+            margin-top: 15px;
+            display: none;
+        }
+    </style>
 </head>
 <body>
-    <h2>Вход на сайт</h2>
-    <button id="githubBtn">Войти через GitHub</button>
-    <button id="googleBtn">Войти через Google</button>
-    <p id="status"></p>
 
-    <!-- Подключение Firebase SDK -->
+    <div class="container">
+        <!-- ЭКРАН ВХОДА -->
+        <div id="login-section">
+            <h2>Вход на сайт</h2>
+            <button id="githubBtn" class="btn btn-github">Войти через GitHub</button>
+            <button id="googleBtn" class="btn btn-google">Войти через Google</button>
+        </div>
+
+        <!-- ЭКРАН ПРОФИЛЯ (показывается после входа) -->
+        <div id="profile-section">
+            <img id="userAvatar" class="avatar" src="" alt="Аватар" style="display: none;">
+            <p id="userName" class="user-name"></p>
+            <p id="userEmail" class="user-email"></p>
+            <button id="logoutBtn" class="btn btn-logout">Выйти</button>
+        </div>
+
+        <p id="error-msg"></p>
+    </div>
+
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getAuth, signInWithPopup, GithubAuthProvider, GoogleAuthProvider, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import { getAuth, signInWithPopup, GithubAuthProvider, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
-        // Вставьте сюда конфигурацию из консоли Firebase
-const firebaseConfig = {
-  apiKey: "AIzaSyAVCTC7MymAiXxjGJ8oOVkYr35oqXqBy2g",
-  authDomain: "clientindex-101a3.firebaseapp.com",
-  projectId: "clientindex-101a3",
-  storageBucket: "clientindex-101a3.firebasestorage.app",
-  messagingSenderId: "320863683462",
-  appId: "1:320863683462:web:26036e437c8173096be207",
-  measurementId: "G-E67L53TL50"
-};
+        // Конфигурация Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyAVCTC7MymAiXxjGJ8oOVkYr35oqXqBy2g",
+            authDomain: "clientindex-101a3.firebaseapp.com",
+            projectId: "clientindex-101a3",
+            storageBucket: "clientindex-101a3.firebasestorage.app",
+            messagingSenderId: "320863683462",
+            appId: "1:320863683462:web:26036e437c8173096be207",
+            measurementId: "G-E67L53TL50"
+        };
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
 
+        // Получаем элементы страницы
+        const loginSection = document.getElementById('login-section');
+        const profileSection = document.getElementById('profile-section');
+        const userAvatar = document.getElementById('userAvatar');
+        const userName = document.getElementById('userName');
+        const userEmail = document.getElementById('userEmail');
+        const errorMsg = document.getElementById('error-msg');
+
         // Отслеживание состояния входа
         onAuthStateChanged(auth, (user) => {
-            const statusEl = document.getElementById('status');
+            errorMsg.style.display = 'none'; // Скрываем ошибки при обновлении статуса
+
             if (user) {
-                statusEl.textContent = `Вы вошли как: ${user.displayName || user.email}`;
+                // Пользователь вошел
+                loginSection.style.display = 'none';
+                profileSection.style.display = 'flex';
+
+                // Устанавливаем данные
+                userName.textContent = user.displayName || 'Пользователь';
+                userEmail.textContent = user.email || '';
+                
+                // Проверяем наличие фото профиля (в Google/GitHub оно обычно есть)
+                if (user.photoURL) {
+                    userAvatar.src = user.photoURL;
+                    userAvatar.style.display = 'block';
+                } else {
+                    // Если фото нет, показываем заглушку (стандартная иконка профиля от Firebase)
+                    userAvatar.src = 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y';
+                    userAvatar.style.display = 'block';
+                }
             } else {
-                statusEl.textContent = 'Не выполнен вход';
+                // Пользователь вышел
+                profileSection.style.display = 'none';
+                loginSection.style.display = 'block';
             }
         });
+
+        // Функция для обработки ошибок
+        const handleAuthError = (error) => {
+            console.error(error);
+            errorMsg.textContent = "Ошибка входа: " + error.message;
+            errorMsg.style.display = 'block';
+        };
 
         // Вход через GitHub
         document.getElementById('githubBtn').addEventListener('click', () => {
             const provider = new GithubAuthProvider();
-            signInWithPopup(auth, provider).catch((error) => {
-                console.error("Ошибка входа через GitHub:", error.code, error.message);
-                document.getElementById('status').textContent = "Ошибка входа: " + error.message;
-            });
+            signInWithPopup(auth, provider).catch(handleAuthError);
         });
 
         // Вход через Google
         document.getElementById('googleBtn').addEventListener('click', () => {
             const provider = new GoogleAuthProvider();
-            signInWithPopup(auth, provider).catch((error) => {
-                console.error("Ошибка входа через Google:", error.code, error.message);
-                document.getElementById('status').textContent = "Ошибка входа: " + error.message;
+            signInWithPopup(auth, provider).catch(handleAuthError);
+        });
+
+        // Выход из аккаунта
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            signOut(auth).catch((error) => {
+                console.error("Ошибка выхода:", error);
             });
         });
     </script>

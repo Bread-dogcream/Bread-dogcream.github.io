@@ -17,19 +17,7 @@
             --danger: #ef4444;
             --danger-hover: #dc2626;
         }
-<script>
-    (function() {
-        var redirectPath = sessionStorage.getItem('redirectPath');
-        if (redirectPath) {
-            sessionStorage.removeItem('redirectPath');
-            // Восстанавливаем исходный URL, чтобы Firebase корректно обработал возврат
-            history.replaceState(null, null, redirectPath);
-        }
-    })();
-</script>
-
-
-        
+      
         body {
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background-color: var(--bg-color);
@@ -289,16 +277,20 @@
         });
 
         // 4. Вход через GitHub (Redirect + Обработка конфликта)
-        githubBtn.addEventListener('click', () => {
-            hideMessages();
-            setLoading(true);
-            const provider = new GithubAuthProvider();
-            
-            signInWithRedirect(auth, provider).catch((error) => {
-                showError("Ошибка входа: " + error.message);
-                setLoading(false);
-            });
-        });
+githubBtn.addEventListener('click', () => {
+    hideMessages();
+    setLoading(true);
+    const provider = new GithubAuthProvider();
+    // Используем Popup для GitHub
+    signInWithPopup(auth, provider)
+        .then((result) => {
+            console.log("Вход через GitHub успешен", result.user);
+        })
+        .catch((error) => {
+            // ... обработка ошибок (например, auth/account-exists-with-different-credential)
+        })
+        .finally(() => setLoading(false));
+});
 
         // Примечание: signInWithRedirect не возвращает ошибку конфликта сразу. 
         // Ошибка auth/account-exists-with-different-credential обычно перехватывается 

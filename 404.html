@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Перенаправление...</title>
+    <script>
+        // Сохраняем путь, по которому пришел пользователь (например, /ваш-репозиторий/)
+        sessionStorage.setItem('redirectPath', window.location.pathname + window.location.search + window.location.hash);
+        // Перенаправляем на главную страницу
+        window.location.replace('/имя-вашего-репозитория/');
+    </script>
+</head>
+<body>
+    <p>Перенаправление...</p>
+</body>
+</html>

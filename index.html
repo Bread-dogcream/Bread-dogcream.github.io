@@ -17,7 +17,7 @@
             --danger: #ef4444;
             --danger-hover: #dc2626;
         }
-      
+
         body {
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background-color: var(--bg-color);
@@ -143,19 +143,16 @@
     </div>
 
     <script type="module">
+        // Импортируем все необходимые функции, включая signInWithPopup
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
         import { 
-            getAuth,
-            signInWithPopup,
-            signInWithRedirect, 
-            getRedirectResult,
+            getAuth, 
+            signInWithPopup, 
             GithubAuthProvider, 
             GoogleAuthProvider, 
             onAuthStateChanged, 
             signOut,
-            linkWithCredential,
-            GithubAuthProvider as GithubProv,
-            GoogleAuthProvider as GoogleProv
+            linkWithCredential
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
         // Конфигурация Firebase
@@ -184,6 +181,9 @@
         const githubBtn = document.getElementById('githubBtn');
         const googleBtn = document.getElementById('googleBtn');
 
+        // Переменная для хранения данных при конфликте email
+        let pendingCredential = null;
+
         // Функции UI
         const showError = (message) => {
             errorMsg.textContent = message;
@@ -205,47 +205,7 @@
             googleBtn.disabled = isLoading;
         };
 
-        // 1. Обработка возврата после перенаправления (Redirect)
-        setLoading(true);
-        getRedirectResult(auth)
-            .then(async (result) => {
-                if (result) {
-                    const pendingCredString = sessionStorage.getItem('pendingCredential');
-                    if (pendingCredString) {
-                        try {
-                            const pendingData = JSON.parse(pendingCredString);
-                            // Восстанавливаем провайдер на основе сохраненных данных
-                            let pendingProvider;
-                            if (pendingData.providerId === 'github.com') {
-                                pendingProvider = new GithubProv();
-                            } else if (pendingData.providerId === 'google.com') {
-                                pendingProvider = new GoogleProv();
-                            }
-                            
-                            if (pendingProvider && pendingData.accessToken) {
-                                const cred = pendingProvider.credential(pendingData.accessToken);
-                                await linkWithCredential(result.user, cred);
-                                showSuccess("Аккаунты GitHub и Google успешно связаны! Теперь вы можете входить любым способом.");
-                            }
-                        } catch (e) {
-                            console.error("Ошибка связывания:", e);
-                            showError("Не удалось связать аккаунты: " + e.message);
-                        } finally {
-                            sessionStorage.removeItem('pendingCredential');
-                        }
-                    }
-                }
-            })
-            .catch((error) => {
-                console.error("Ошибка Redirect:", error);
-                // Игнорируем ошибку, если пользователь просто отменил вход
-                if (error.code !== 'auth/cancelled-popup-request') {
-                    showError("Ошибка входа: " + error.message);
-                }
-            })
-            .finally(() => setLoading(false));
-
-        // 2. Отслеживание состояния входа
+        // Отслеживание состояния входа
         onAuthStateChanged(auth, (user) => {
             if (user) {
                 loginSection.style.display = 'none';
@@ -266,42 +226,80 @@
             }
         });
 
-        // 3. Вход через Google (Redirect)
+        // Вход через Google
         googleBtn.addEventListener('click', () => {
             hideMessages();
             setLoading(true);
             const provider = new GoogleAuthProvider();
-            signInWithRedirect(auth, provider).catch((error) => {
-                showError("Ошибка входа: " + error.message);
-                setLoading(false);
-            });
+            
+            signInWithPopup(auth, provider)
+                .then((result) => {
+                    // Если был конфликт, связываем аккаунты
+                    if (pendingCredential) {
+                        return result.user.linkWithCredential(pendingCredential)
+                            .then(() => {
+                                pendingCredential = null;
+                                showSuccess("Аккаунты Google и GitHub успешно связаны!");
+                            })
+                            .catch((error) => {
+                                showError("Ошибка при связывании: " + error.message);
+                            });
+                    }
+                })
+                .catch((error) => {
+                    showError("Ошибка входа: " + error.message);
+                })
+                .finally(() => setLoading(false));
         });
 
-        // 4. Вход через GitHub (Redirect + Обработка конфликта)
-githubBtn.addEventListener('click', () => {
-    hideMessages();
-    setLoading(true);
-    const provider = new GithubAuthProvider();
-    // Используем Popup для GitHub
-    signInWithPopup(auth, provider)
-        .then((result) => {
-            console.log("Вход через GitHub успешен", result.user);
-        })
-        .catch((error) => {
-            // ... обработка ошибок (например, auth/account-exists-with-different-credential)
-        })
-        .finally(() => setLoading(false));
-});
+        // Вход через GitHub
+        githubBtn.addEventListener('click', () => {
+            hideMessages();
+            setLoading(true);
+            const provider = new GithubAuthProvider();
+            
+            signInWithPopup(auth, provider)
+                .then((result) => {
+                     // Если был конфликт (хотя мы его обрабатываем в catch)
+                     if (pendingCredential) {
+                        return result.user.linkWithCredential(pendingCredential)
+                            .then(() => {
+                                pendingCredential = null;
+                                showSuccess("Аккаунты GitHub и Google успешно связаны!");
+                            });
+                    }
+                })
+                .catch((error) => {
+                    if (error.code === 'auth/account-exists-with-different-credential') {
+                        // Сохраняем данные GitHub для связывания
+                        pendingCredential = error.credential;
+                        const email = error.customData.email;
+                        
+                        showError(`Email ${email} уже используется. Войдите через Google, чтобы связать аккаунты.`);
+                        
+                        // Автоматически открываем окно Google, так как мы все еще в контексте клика
+                        const googleProvider = new GoogleAuthProvider();
+                        signInWithPopup(auth, googleProvider)
+                            .then((result) => {
+                                // После входа через Google связываем сохраненный GitHub
+                                return result.user.linkWithCredential(pendingCredential);
+                            })
+                            .then(() => {
+                                pendingCredential = null;
+                                hideMessages();
+                                showSuccess("Аккаунты GitHub и Google успешно связаны!");
+                            })
+                            .catch((linkError) => {
+                                showError("Ошибка при связывании: " + linkError.message);
+                            });
+                    } else {
+                        showError("Ошибка входа: " + error.message);
+                    }
+                })
+                .finally(() => setLoading(false));
+        });
 
-        // Примечание: signInWithRedirect не возвращает ошибку конфликта сразу. 
-        // Ошибка auth/account-exists-with-different-credential обычно перехватывается 
-        // в getRedirectResult. Но для простоты и надежности, если она произойдет,
-        // пользователь увидит стандартное сообщение от Firebase.
-        // Чтобы полностью контролировать этот процесс, Firebase рекомендует использовать
-        // signInWithPopup с обработкой ошибок, но так как он блокируется, 
-        // оставляем redirect как самый стабильный вариант.
-
-        // 5. Выход
+        // Выход
         document.getElementById('logoutBtn').addEventListener('click', () => {
             signOut(auth).catch((error) => showError("Ошибка выхода: " + error.message));
         });

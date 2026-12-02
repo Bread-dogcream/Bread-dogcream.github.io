@@ -180,7 +180,6 @@
         const githubBtn = document.getElementById('githubBtn');
         const googleBtn = document.getElementById('googleBtn');
 
-        // Переменная для хранения данных при конфликте email
         let pendingCredential = null;
 
         // Функции UI
@@ -233,7 +232,6 @@
             
             signInWithPopup(auth, provider)
                 .then((result) => {
-                    // Если у нас есть сохраненные данные от GitHub, связываем их
                     if (pendingCredential) {
                         return linkWithCredential(result.user, pendingCredential)
                             .then(() => {
@@ -259,7 +257,6 @@
             
             signInWithPopup(auth, provider)
                 .then((result) => {
-                    // Если у нас есть сохраненные данные от Google, связываем их
                      if (pendingCredential) {
                         return linkWithCredential(result.user, pendingCredential)
                             .then(() => {
@@ -273,13 +270,11 @@
                 })
                 .catch((error) => {
                     if (error.code === 'auth/account-exists-with-different-credential') {
-                        // Сохраняем данные GitHub для связывания
-                        pendingCredential = error.credential;
+                        // ИСПОЛЬЗУЕМ credentialFromError
+                        pendingCredential = GithubAuthProvider.credentialFromError(error);
                         const email = error.customData.email;
                         
-                        // Просим пользователя войти через Google, НЕ открывая окно автоматически
                         showError(`Email ${email} уже используется. Пожалуйста, нажмите "Войти через Google", чтобы связать аккаунты.`);
-                        
                     } else {
                         showError("Ошибка входа: " + error.message);
                     }

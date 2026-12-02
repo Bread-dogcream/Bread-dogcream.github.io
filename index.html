@@ -143,7 +143,6 @@
     </div>
 
     <script type="module">
-        // Импортируем все необходимые функции, включая signInWithPopup
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
         import { 
             getAuth, 
@@ -181,7 +180,6 @@
         const githubBtn = document.getElementById('githubBtn');
         const googleBtn = document.getElementById('googleBtn');
 
-        // Переменная для хранения данных при конфликте email
         let pendingCredential = null;
 
         // Функции UI
@@ -234,7 +232,6 @@
             
             signInWithPopup(auth, provider)
                 .then((result) => {
-                    // Если был конфликт, связываем аккаунты
                     if (pendingCredential) {
                         return result.user.linkWithCredential(pendingCredential)
                             .then(() => {
@@ -260,7 +257,6 @@
             
             signInWithPopup(auth, provider)
                 .then((result) => {
-                     // Если был конфликт (хотя мы его обрабатываем в catch)
                      if (pendingCredential) {
                         return result.user.linkWithCredential(pendingCredential)
                             .then(() => {
@@ -271,17 +267,14 @@
                 })
                 .catch((error) => {
                     if (error.code === 'auth/account-exists-with-different-credential') {
-                        // Сохраняем данные GitHub для связывания
                         pendingCredential = error.credential;
                         const email = error.customData.email;
                         
                         showError(`Email ${email} уже используется. Войдите через Google, чтобы связать аккаунты.`);
                         
-                        // Автоматически открываем окно Google, так как мы все еще в контексте клика
                         const googleProvider = new GoogleAuthProvider();
                         signInWithPopup(auth, googleProvider)
                             .then((result) => {
-                                // После входа через Google связываем сохраненный GitHub
                                 return result.user.linkWithCredential(pendingCredential);
                             })
                             .then(() => {

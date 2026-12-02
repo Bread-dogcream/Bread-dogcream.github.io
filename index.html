@@ -151,7 +151,7 @@
             GoogleAuthProvider, 
             onAuthStateChanged, 
             signOut,
-            linkWithCredential // <-- Важно: импортируем функцию
+            linkWithCredential
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
         // Конфигурация Firebase
@@ -180,6 +180,7 @@
         const githubBtn = document.getElementById('githubBtn');
         const googleBtn = document.getElementById('googleBtn');
 
+        // Переменная для хранения данных при конфликте email
         let pendingCredential = null;
 
         // Функции UI
@@ -232,8 +233,8 @@
             
             signInWithPopup(auth, provider)
                 .then((result) => {
+                    // Если у нас есть сохраненные данные от GitHub, связываем их
                     if (pendingCredential) {
-                        // ИСПРАВЛЕНО: используем linkWithCredential как функцию
                         return linkWithCredential(result.user, pendingCredential)
                             .then(() => {
                                 pendingCredential = null;
@@ -258,36 +259,27 @@
             
             signInWithPopup(auth, provider)
                 .then((result) => {
+                    // Если у нас есть сохраненные данные от Google, связываем их
                      if (pendingCredential) {
-                        // ИСПРАВЛЕНО: используем linkWithCredential как функцию
                         return linkWithCredential(result.user, pendingCredential)
                             .then(() => {
                                 pendingCredential = null;
-                                showSuccess("Аккаунты GitHub и Google успешно связаны!");
-                            });
-                    }
-                })
-                .catch((error) => {
-                    if (error.code === 'auth/account-exists-with-different-credential') {
-                        pendingCredential = error.credential;
-                        const email = error.customData.email;
-                        
-                        showError(`Email ${email} уже используется. Войдите через Google, чтобы связать аккаунты.`);
-                        
-                        const googleProvider = new GoogleAuthProvider();
-                        signInWithPopup(auth, googleProvider)
-                            .then((result) => {
-                                // ИСПРАВЛЕНО: используем linkWithCredential как функцию
-                                return linkWithCredential(result.user, pendingCredential);
-                            })
-                            .then(() => {
-                                pendingCredential = null;
-                                hideMessages();
                                 showSuccess("Аккаунты GitHub и Google успешно связаны!");
                             })
                             .catch((linkError) => {
                                 showError("Ошибка при связывании: " + linkError.message);
                             });
+                    }
+                })
+                .catch((error) => {
+                    if (error.code === 'auth/account-exists-with-different-credential') {
+                        // Сохраняем данные GitHub для связывания
+                        pendingCredential = error.credential;
+                        const email = error.customData.email;
+                        
+                        // Просим пользователя войти через Google, НЕ открывая окно автоматически
+                        showError(`Email ${email} уже используется. Пожалуйста, нажмите "Войти через Google", чтобы связать аккаунты.`);
+                        
                     } else {
                         showError("Ошибка входа: " + error.message);
                     }

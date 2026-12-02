@@ -151,7 +151,7 @@
             GoogleAuthProvider, 
             onAuthStateChanged, 
             signOut,
-            linkWithCredential
+            linkWithCredential // <-- Важно: импортируем функцию
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
         // Конфигурация Firebase
@@ -233,7 +233,8 @@
             signInWithPopup(auth, provider)
                 .then((result) => {
                     if (pendingCredential) {
-                        return result.user.linkWithCredential(pendingCredential)
+                        // ИСПРАВЛЕНО: используем linkWithCredential как функцию
+                        return linkWithCredential(result.user, pendingCredential)
                             .then(() => {
                                 pendingCredential = null;
                                 showSuccess("Аккаунты Google и GitHub успешно связаны!");
@@ -258,7 +259,8 @@
             signInWithPopup(auth, provider)
                 .then((result) => {
                      if (pendingCredential) {
-                        return result.user.linkWithCredential(pendingCredential)
+                        // ИСПРАВЛЕНО: используем linkWithCredential как функцию
+                        return linkWithCredential(result.user, pendingCredential)
                             .then(() => {
                                 pendingCredential = null;
                                 showSuccess("Аккаунты GitHub и Google успешно связаны!");
@@ -275,7 +277,8 @@
                         const googleProvider = new GoogleAuthProvider();
                         signInWithPopup(auth, googleProvider)
                             .then((result) => {
-                                return result.user.linkWithCredential(pendingCredential);
+                                // ИСПРАВЛЕНО: используем linkWithCredential как функцию
+                                return linkWithCredential(result.user, pendingCredential);
                             })
                             .then(() => {
                                 pendingCredential = null;

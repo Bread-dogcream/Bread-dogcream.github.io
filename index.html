@@ -48,7 +48,6 @@
             font-size: 24px;
         }
 
-        /* Стили для полей ввода */
         .input-group {
             margin-bottom: 12px;
             text-align: left;
@@ -60,13 +59,22 @@
             border: 1px solid var(--input-border);
             border-radius: 8px;
             font-size: 16px;
-            box-sizing: border-box; /* Важно для ширины 100% */
+            box-sizing: border-box;
             outline: none;
             transition: border-color 0.2s;
         }
 
         .input-group input:focus {
             border-color: var(--primary);
+        }
+
+        /* Подсказка для пароля */
+        .password-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            display: block;
+            text-align: left;
         }
 
         .btn {
@@ -94,11 +102,9 @@
         .btn-google { background-color: var(--primary); }
         .btn-google:hover:not(:disabled) { background-color: var(--primary-hover); }
 
-        /* Новая кнопка для Email входа */
         .btn-email { background-color: #10b981; } 
         .btn-email:hover:not(:disabled) { background-color: #059669; }
 
-        /* Кнопка регистрации (контурная) */
         .btn-outline {
             background-color: transparent;
             border: 2px solid var(--primary);
@@ -155,7 +161,7 @@
             font-size: 14px;
             margin-top: 15px;
             text-align: left;
-            word-break: break-all;
+            word-break: break-word;
         }
 
         #error-msg { color: var(--danger); background-color: #fee2e2; border: 1px solid #f87171; }
@@ -188,6 +194,7 @@
             </div>
             <div class="input-group">
                 <input type="password" id="passwordInput" placeholder="Пароль" autocomplete="current-password">
+                <span class="password-hint">Мин. 8 символов, заглавные, строчные и спецсимволы.</span>
             </div>
 
             <button id="emailLoginBtn" class="btn btn-email">Войти по почте</button>
@@ -222,7 +229,6 @@
             onAuthStateChanged, 
             signOut,
             linkWithCredential,
-            // Добавляем новые импорты для Email/Password
             signInWithEmailAndPassword,
             createUserWithEmailAndPassword
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -252,7 +258,6 @@
         const loader = document.getElementById('loader');
         const githubBtn = document.getElementById('githubBtn');
         const googleBtn = document.getElementById('googleBtn');
-        // Новые элементы
         const emailInput = document.getElementById('emailInput');
         const passwordInput = document.getElementById('passwordInput');
         const emailLoginBtn = document.getElementById('emailLoginBtn');
@@ -260,7 +265,31 @@
 
         let pendingCredential = null;
 
-        // Функции UI
+        // --- ФУНКЦИИ ВАЛИДАЦИИ ---
+
+        // Проверка email: текст до @, текст после @, точка и домен
+        const isValidEmail = (email) => {
+            const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            return re.test(email);
+        };
+
+        // Проверка пароля: мин 8 символов, заглавные, строчные и спецсимволы
+        const isStrongPassword = (password) => {
+            // Минимум 8 символов
+            if (password.length < 8) return { valid: false, msg: "Пароль должен быть не менее 8 символов." };
+            // Заглавная буква
+            if (!/[A-Z]/.test(password)) return { valid: false, msg: "Пароль должен содержать хотя бы одну заглавную букву." };
+            // Строчная буква
+            if (!/[a-z]/.test(password)) return { valid: false, msg: "Пароль должен содержать хотя бы одну строчную букву." };
+            // Спецсимвол или цифра (но вы просили "кроме цифр", значит требуем именно спецсимвол)
+            // \W ищет любые символы, кроме букв и цифр (знаки препинания, спецсимволы)
+            if (!/[^A-Za-z0-9]/.test(password)) return { valid: false, msg: "Пароль должен содержать хотя бы один спецсимвол (например, !@#$%^&*)." };
+            
+            return { valid: true, msg: "" };
+        };
+
+        // --- ФУНКЦИИ UI ---
+
         const showError = (message) => {
             errorMsg.textContent = message;
             errorMsg.style.display = 'block';
@@ -295,26 +324,28 @@
                 if (user.photoURL) {
                     userAvatar.src = user.photoURL;
                 } else {
-                    // Заглушка для аватара, если его нет (для email входа)
                     userAvatar.src = 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y';
                 }
             } else {
                 profileSection.style.display = 'none';
                 loginSection.style.display = 'block';
                 hideMessages();
-                // Очистка полей при выходе
                 emailInput.value = '';
                 passwordInput.value = '';
             }
         });
 
-        // --- ВХОД ПО EMAIL И ПАРОЛЮ ---
+        // --- ВХОД ПО EMAIL ---
         emailLoginBtn.addEventListener('click', () => {
-            const email = emailInput.value;
-            const password = passwordInput.value;
+            const email = emailInput.value.trim();
+            const password = passwordInput.value; // Пароль не тримим, пробелы могут быть частью
 
-            if (!email || !password) {
-                showError("Пожалуйста, введите email и пароль.");
+            if (!isValidEmail(email)) {
+                showError("Введите корректный Email (пример: user@domain.com).");
+                return;
+            }
+            if (!password) {
+                showError("Введите пароль.");
                 return;
             }
 
@@ -323,7 +354,6 @@
 
             signInWithEmailAndPassword(auth, email, password)
                 .then(() => {
-                    // Успешный вход обрабатывается в onAuthStateChanged
                     showSuccess("Вы успешно вошли!");
                 })
                 .catch((error) => {
@@ -337,17 +367,19 @@
                 .finally(() => setLoading(false));
         });
 
-        // --- РЕГИСТРАЦИЯ ПО EMAIL И ПАРОЛЮ ---
+        // --- РЕГИСТРАЦИЯ ПО EMAIL ---
         emailRegisterBtn.addEventListener('click', () => {
-            const email = emailInput.value;
+            const email = emailInput.value.trim();
             const password = passwordInput.value;
 
-            if (!email || !password) {
-                showError("Для регистрации введите email и придумайте пароль.");
+            if (!isValidEmail(email)) {
+                showError("Введите корректный Email (пример: user@domain.com).");
                 return;
             }
-            if (password.length < 6) {
-                showError("Пароль должен содержать минимум 6 символов.");
+
+            const passCheck = isStrongPassword(password);
+            if (!passCheck.valid) {
+                showError(passCheck.msg);
                 return;
             }
 

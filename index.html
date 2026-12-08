@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Вход через Firebase</title>
     <style>
+        /* Стили остаются прежними, добавлены новые для полей профиля */
         :root {
             --bg-color: #f3f4f6;
             --card-bg: #ffffff;
@@ -42,16 +43,9 @@
             max-width: 380px;
         }
 
-        h2 {
-            margin-top: 0;
-            margin-bottom: 24px;
-            font-size: 24px;
-        }
+        h2 { margin-top: 0; margin-bottom: 24px; font-size: 24px; }
 
-        .input-group {
-            margin-bottom: 12px;
-            text-align: left;
-        }
+        .input-group { margin-bottom: 12px; text-align: left; }
 
         .input-group input {
             width: 100%;
@@ -64,11 +58,8 @@
             transition: border-color 0.2s;
         }
 
-        .input-group input:focus {
-            border-color: var(--primary);
-        }
+        .input-group input:focus { border-color: var(--primary); }
 
-        /* Подсказка для пароля */
         .password-hint {
             font-size: 12px;
             color: var(--text-muted);
@@ -135,7 +126,7 @@
         .divider::before { margin-right: 10px; }
         .divider::after { margin-left: 10px; }
 
-        #profile-section {
+        #profile-section, #setup-section {
             display: none;
             flex-direction: column;
             align-items: center;
@@ -153,6 +144,7 @@
 
         .user-name { font-size: 20px; font-weight: 600; margin: 0 0 5px 0; }
         .user-email { font-size: 14px; color: var(--text-muted); margin: 0 0 10px 0; }
+        .user-info { font-size: 16px; margin: 2px 0; font-weight: 500; }
 
         #error-msg, #success-msg {
             display: none;
@@ -188,7 +180,6 @@
         <div id="login-section">
             <h2>Вход на сайт</h2>
             
-            <!-- Форма Email/Пароль -->
             <div class="input-group">
                 <input type="email" id="emailInput" placeholder="Email" autocomplete="email">
             </div>
@@ -206,11 +197,38 @@
             <button id="googleBtn" class="btn btn-google">Войти через Google</button>
         </div>
 
+        <!-- ЭКРАН ЗАПОЛНЕНИЯ ПРОФИЛЯ (НОВЫЙ) -->
+        <div id="setup-section">
+            <h2>Завершите регистрацию</h2>
+            <p style="color: var(--text-muted); margin-bottom: 20px;">Пожалуйста, заполните данные студента</p>
+            
+            <div class="input-group">
+                <input type="text" id="fullNameInput" placeholder="ФИО (Иванов Иван Иванович)">
+            </div>
+            <div class="input-group">
+                <input type="text" id="groupInput" placeholder="Номер группы (например, ИС-21)">
+            </div>
+            <div class="input-group">
+                <input type="number" id="courseInput" placeholder="Курс (1-6)" min="1" max="6">
+            </div>
+
+            <button id="saveProfileBtn" class="btn btn-email">Сохранить и продолжить</button>
+            <button id="cancelSetupBtn" class="btn btn-logout" style="background-color: #6b7280;">Отмена</button>
+        </div>
+
         <!-- ЭКРАН ПРОФИЛЯ -->
         <div id="profile-section">
             <img id="userAvatar" class="avatar" src="" alt="Аватар">
             <p id="userName" class="user-name"></p>
             <p id="userEmail" class="user-email"></p>
+            
+            <!-- Данные студента -->
+            <div style="background: #f9fafb; padding: 15px; border-radius: 8px; width: 100%; margin-bottom: 15px; box-sizing: border-box; border: 1px solid #e5e7eb;">
+                <p class="user-info">ФИО: <span id="profileFullName"></span></p>
+                <p class="user-info">Группа: <span id="profileGroup"></span></p>
+                <p class="user-info">Курс: <span id="profileCourse"></span></p>
+            </div>
+
             <button id="logoutBtn" class="btn btn-logout">Выйти</button>
         </div>
 
@@ -222,18 +240,16 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
         import { 
-            getAuth, 
-            signInWithPopup, 
-            GithubAuthProvider, 
-            GoogleAuthProvider, 
-            onAuthStateChanged, 
-            signOut,
-            linkWithCredential,
-            signInWithEmailAndPassword,
-            createUserWithEmailAndPassword
+            getAuth, signInWithPopup, GithubAuthProvider, GoogleAuthProvider, 
+            onAuthStateChanged, signOut, linkWithCredential,
+            signInWithEmailAndPassword, createUserWithEmailAndPassword
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        
+        // ИМПОРТ FIRESTORE
+        import { 
+            getFirestore, doc, setDoc, getDoc 
+        } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-        // Конфигурация Firebase
         const firebaseConfig = {
             apiKey: "AIzaSyAVCTC7MymAiXxjGJ8oOVkYr35oqXqBy2g",
             authDomain: "clientindex-101a3.firebaseapp.com",
@@ -246,50 +262,54 @@
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        const db = getFirestore(app); // Инициализация БД
 
         // Элементы страницы
         const loginSection = document.getElementById('login-section');
+        const setupSection = document.getElementById('setup-section');
         const profileSection = document.getElementById('profile-section');
+        
         const userAvatar = document.getElementById('userAvatar');
         const userName = document.getElementById('userName');
         const userEmail = document.getElementById('userEmail');
         const errorMsg = document.getElementById('error-msg');
         const successMsg = document.getElementById('success-msg');
         const loader = document.getElementById('loader');
+        
+        // Кнопки и инпуты
         const githubBtn = document.getElementById('githubBtn');
         const googleBtn = document.getElementById('googleBtn');
         const emailInput = document.getElementById('emailInput');
         const passwordInput = document.getElementById('passwordInput');
         const emailLoginBtn = document.getElementById('emailLoginBtn');
         const emailRegisterBtn = document.getElementById('emailRegisterBtn');
+        
+        // Поля профиля
+        const fullNameInput = document.getElementById('fullNameInput');
+        const groupInput = document.getElementById('groupInput');
+        const courseInput = document.getElementById('courseInput');
+        const saveProfileBtn = document.getElementById('saveProfileBtn');
+        const cancelSetupBtn = document.getElementById('cancelSetupBtn');
+
+        // Поля отображения профиля
+        const profileFullName = document.getElementById('profileFullName');
+        const profileGroup = document.getElementById('profileGroup');
+        const profileCourse = document.getElementById('profileCourse');
 
         let pendingCredential = null;
+        let currentUser = null;
 
-        // --- ФУНКЦИИ ВАЛИДАЦИИ ---
-
-        // Проверка email: текст до @, текст после @, точка и домен
-        const isValidEmail = (email) => {
-            const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            return re.test(email);
-        };
-
-        // Проверка пароля: мин 8 символов, заглавные, строчные и спецсимволы
+        // --- ВАЛИДАЦИЯ ---
+        const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
         const isStrongPassword = (password) => {
-            // Минимум 8 символов
             if (password.length < 8) return { valid: false, msg: "Пароль должен быть не менее 8 символов." };
-            // Заглавная буква
-            if (!/[A-Z]/.test(password)) return { valid: false, msg: "Пароль должен содержать хотя бы одну заглавную букву." };
-            // Строчная буква
-            if (!/[a-z]/.test(password)) return { valid: false, msg: "Пароль должен содержать хотя бы одну строчную букву." };
-            // Спецсимвол или цифра (но вы просили "кроме цифр", значит требуем именно спецсимвол)
-            // \W ищет любые символы, кроме букв и цифр (знаки препинания, спецсимволы)
-            if (!/[^A-Za-z0-9]/.test(password)) return { valid: false, msg: "Пароль должен содержать хотя бы один спецсимвол (например, !@#$%^&*)." };
-            
+            if (!/[A-Z]/.test(password)) return { valid: false, msg: "Пароль должен содержать заглавную букву." };
+            if (!/[a-z]/.test(password)) return { valid: false, msg: "Пароль должен содержать строчную букву." };
+            if (!/[^A-Za-z0-9]/.test(password)) return { valid: false, msg: "Пароль должен содержать спецсимвол." };
             return { valid: true, msg: "" };
         };
 
-        // --- ФУНКЦИИ UI ---
-
+        // --- UI ФУНКЦИИ ---
         const showError = (message) => {
             errorMsg.textContent = message;
             errorMsg.style.display = 'block';
@@ -306,152 +326,208 @@
         };
         const setLoading = (isLoading) => {
             loader.style.display = isLoading ? 'block' : 'none';
-            githubBtn.disabled = isLoading;
-            googleBtn.disabled = isLoading;
-            emailLoginBtn.disabled = isLoading;
-            emailRegisterBtn.disabled = isLoading;
+            // Отключаем кнопки входа
+            [githubBtn, googleBtn, emailLoginBtn, emailRegisterBtn, saveProfileBtn].forEach(btn => {
+                if(btn) btn.disabled = isLoading;
+            });
         };
 
-        // Отслеживание состояния входа
-        onAuthStateChanged(auth, (user) => {
-            if (user) {
-                loginSection.style.display = 'none';
-                profileSection.style.display = 'flex';
-                
-                userName.textContent = user.displayName || 'Пользователь';
-                userEmail.textContent = user.email || '';
-                
-                if (user.photoURL) {
-                    userAvatar.src = user.photoURL;
+        // --- ЛОГИКА ПРОВЕРКИ ПРОФИЛЯ ---
+        
+        // Функция проверки наличия данных в Firestore
+        async function checkProfileAndRedirect(user) {
+            if (!user) return;
+            currentUser = user;
+            setLoading(true);
+            hideMessages();
+
+            try {
+                const docRef = doc(db, "students", user.uid);
+                const docSnap = await getDoc(docRef);
+
+                if (docSnap.exists()) {
+                    // Данные есть - показываем профиль
+                    const data = docSnap.data();
+                    
+                    // Заполняем карточку профиля
+                    userName.textContent = user.displayName || data.fullName || 'Студент';
+                    userEmail.textContent = user.email || '';
+                    profileFullName.textContent = data.fullName;
+                    profileGroup.textContent = data.group;
+                    profileCourse.textContent = data.course;
+
+                    if (user.photoURL) {
+                        userAvatar.src = user.photoURL;
+                    } else {
+                        userAvatar.src = 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y';
+                    }
+
+                    loginSection.style.display = 'none';
+                    setupSection.style.display = 'none';
+                    profileSection.style.display = 'flex';
                 } else {
-                    userAvatar.src = 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y';
+                    // Данных нет - показываем форму заполнения
+                    loginSection.style.display = 'none';
+                    profileSection.style.display = 'none';
+                    setupSection.style.display = 'flex';
                 }
-            } else {
-                profileSection.style.display = 'none';
-                loginSection.style.display = 'block';
-                hideMessages();
-                emailInput.value = '';
-                passwordInput.value = '';
+            } catch (error) {
+                console.error("Ошибка получения данных:", error);
+                showError("Не удалось загрузить данные профиля. Проверьте подключение к БД.");
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // Сохранение профиля
+        saveProfileBtn.addEventListener('click', async () => {
+            const fullName = fullNameInput.value.trim();
+            const group = groupInput.value.trim();
+            const course = courseInput.value.trim();
+
+            // Проверка на заполнение
+            if (!fullName || !group || !course) {
+                showError("Пожалуйста, заполните все поля: ФИО, Группа и Курс.");
+                return;
+            }
+            if (isNaN(course) || course < 1 || course > 6) {
+                showError("Курс должен быть числом от 1 до 6.");
+                return;
+            }
+
+            setLoading(true);
+            try {
+                // Сохраняем в Firestore в коллекцию students, документ = UID пользователя
+                await setDoc(doc(db, "students", currentUser.uid), {
+                    fullName: fullName,
+                    group: group,
+                    course: course,
+                    email: currentUser.email,
+                    updatedAt: new Date()
+                });
+                
+                showSuccess("Данные успешно сохранены!");
+                // Перезапускаем проверку, чтобы переключить экран
+                await checkProfileAndRedirect(currentUser);
+                
+            } catch (error) {
+                console.error("Ошибка сохранения:", error);
+                showError("Ошибка при сохранении данных: " + error.message);
+            } finally {
+                setLoading(false);
             }
         });
 
-        // --- ВХОД ПО EMAIL ---
+        // Отмена заполнения (выход)
+        cancelSetupBtn.addEventListener('click', () => {
+            signOut(auth);
+        });
+
+
+        // --- АВТОРИЗАЦИЯ ---
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                // Если пользователь вошел, проверяем его профиль в БД
+                checkProfileAndRedirect(user);
+            } else {
+                // Если вышел
+                currentUser = null;
+                profileSection.style.display = 'none';
+                setupSection.style.display = 'none';
+                loginSection.style.display = 'block';
+                hideMessages();
+                // Очистка полей
+                emailInput.value = '';
+                passwordInput.value = '';
+                fullNameInput.value = '';
+                groupInput.value = '';
+                courseInput.value = '';
+            }
+        });
+
+        // Вход по Email
         emailLoginBtn.addEventListener('click', () => {
             const email = emailInput.value.trim();
-            const password = passwordInput.value; // Пароль не тримим, пробелы могут быть частью
+            const password = passwordInput.value;
 
-            if (!isValidEmail(email)) {
-                showError("Введите корректный Email (пример: user@domain.com).");
-                return;
-            }
-            if (!password) {
-                showError("Введите пароль.");
-                return;
-            }
+            if (!isValidEmail(email)) { showError("Введите корректный Email."); return; }
+            if (!password) { showError("Введите пароль."); return; }
 
             hideMessages();
             setLoading(true);
 
             signInWithEmailAndPassword(auth, email, password)
-                .then(() => {
-                    showSuccess("Вы успешно вошли!");
-                })
+                .then(() => showSuccess("Вы успешно вошли!"))
                 .catch((error) => {
                     let msg = "Ошибка входа: ";
                     if (error.code === 'auth/invalid-credential') msg += "Неверный email или пароль.";
                     else if (error.code === 'auth/user-not-found') msg += "Пользователь не найден.";
-                    else if (error.code === 'auth/wrong-password') msg += "Неверный пароль.";
                     else msg += error.message;
                     showError(msg);
                 })
                 .finally(() => setLoading(false));
         });
 
-        // --- РЕГИСТРАЦИЯ ПО EMAIL ---
+        // Регистрация по Email
         emailRegisterBtn.addEventListener('click', () => {
             const email = emailInput.value.trim();
             const password = passwordInput.value;
 
-            if (!isValidEmail(email)) {
-                showError("Введите корректный Email (пример: user@domain.com).");
-                return;
-            }
-
+            if (!isValidEmail(email)) { showError("Введите корректный Email."); return; }
             const passCheck = isStrongPassword(password);
-            if (!passCheck.valid) {
-                showError(passCheck.msg);
-                return;
-            }
+            if (!passCheck.valid) { showError(passCheck.msg); return; }
 
             hideMessages();
             setLoading(true);
 
             createUserWithEmailAndPassword(auth, email, password)
-                .then(() => {
-                    showSuccess("Аккаунт создан и выполнен вход!");
-                })
+                .then(() => showSuccess("Аккаунт создан!"))
                 .catch((error) => {
                     let msg = "Ошибка регистрации: ";
                     if (error.code === 'auth/email-already-in-use') msg += "Этот email уже занят.";
                     else if (error.code === 'auth/weak-password') msg += "Слишком слабый пароль.";
-                    else if (error.code === 'auth/invalid-email') msg += "Некорректный email.";
                     else msg += error.message;
                     showError(msg);
                 })
                 .finally(() => setLoading(false));
         });
 
-
-        // --- ВХОД ЧЕРЕЗ GOOGLE ---
+        // Google
         googleBtn.addEventListener('click', () => {
             hideMessages();
             setLoading(true);
             const provider = new GoogleAuthProvider();
-            
             signInWithPopup(auth, provider)
                 .then((result) => {
                     if (pendingCredential) {
                         return linkWithCredential(result.user, pendingCredential)
-                            .then(() => {
-                                pendingCredential = null;
-                                showSuccess("Аккаунты Google и GitHub успешно связаны!");
-                            })
-                            .catch((error) => {
-                                showError("Ошибка при связывании: " + error.message);
-                            });
+                            .then(() => { pendingCredential = null; showSuccess("Аккаунты связаны!"); })
+                            .catch((e) => showError("Ошибка связывания: " + e.message));
                     }
                 })
-                .catch((error) => {
-                    showError("Ошибка входа: " + error.message);
-                })
+                .catch((error) => showError("Ошибка входа: " + error.message))
                 .finally(() => setLoading(false));
         });
 
-        // --- ВХОД ЧЕРЕЗ GITHUB ---
+        // GitHub
         githubBtn.addEventListener('click', () => {
             hideMessages();
             setLoading(true);
             const provider = new GithubAuthProvider();
-            
             signInWithPopup(auth, provider)
                 .then((result) => {
-                     if (pendingCredential) {
+                    if (pendingCredential) {
                         return linkWithCredential(result.user, pendingCredential)
-                            .then(() => {
-                                pendingCredential = null;
-                                showSuccess("Аккаунты GitHub и Google успешно связаны!");
-                            })
-                            .catch((linkError) => {
-                                showError("Ошибка при связывании: " + linkError.message);
-                            });
+                            .then(() => { pendingCredential = null; showSuccess("Аккаунты связаны!"); })
+                            .catch((e) => showError("Ошибка связывания: " + e.message));
                     }
                 })
                 .catch((error) => {
                     if (error.code === 'auth/account-exists-with-different-credential') {
                         pendingCredential = GithubAuthProvider.credentialFromError(error);
                         const email = error.customData.email;
-                        
-                        showError(`Email ${email} уже используется. Пожалуйста, нажмите "Войти через Google", чтобы связать аккаунты.`);
+                        showError(`Email ${email} уже используется. Войдите через Google, чтобы связать аккаунты.`);
                     } else {
                         showError("Ошибка входа: " + error.message);
                     }
